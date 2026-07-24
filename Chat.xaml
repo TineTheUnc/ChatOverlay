@@ -11,7 +11,7 @@
         ResizeMode="NoResize"
         SizeToContent="Height">
 
-	<StackPanel x:Name="ChatPanel"
+    <StackPanel x:Name="ChatPanel"
                 Margin="10"
                 Orientation="Vertical"
                 VerticalAlignment="Top"

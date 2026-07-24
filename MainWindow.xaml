@@ -7,13 +7,18 @@
         mc:Ignorable="d"
 		SizeToContent="WidthAndHeight"
 		ResizeMode="CanResizeWithGrip"
+        Closing="Window_Closing"
         Title="MainWindow" Height="400" Width="500">
 
-	<StackPanel Margin="20">
-		<Button x:Name="ImportButton" Content="Import client_secret" Click="Import_File" Margin="0 0 0 10" Background="ForestGreen"/>
-		<Button x:Name="AuthorizationButton" Content="Authorization" Click="Authorization" Margin="0 0 0 10" Background="ForestGreen"/>
-		<TextBlock Text="Live id: " Margin="0 0 0 10" FontWeight="Bold">
-			<TextBox x:Name="InputBox"
+    <StackPanel Margin="20">
+        <TextBlock Margin="0 0 0 10" FontWeight="Bold">
+			API Key: <TextBox x:Name="APIKey"
+			 Width="200"
+			 Height="15"/>
+        </TextBlock>
+        <Button x:Name="AuthButton" Content="Authorization" Click="AuthorizationAPI" Margin="0 0 0 10" Background="ForestGreen"/>
+        <TextBlock Margin="0 0 0 10" FontWeight="Bold">
+			Live id: <TextBox x:Name="InputBox"
 			 Width="200"
 			 Height="15"/>
 		</TextBlock>

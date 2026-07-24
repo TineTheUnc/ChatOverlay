@@ -3,28 +3,14 @@ using Google.Apis.Services;
 using Google.Apis.Util.Store;
 using Google.Apis.YouTube.v3;
 using Google.Apis.YouTube.v3.Data;
-using Grpc.Core;
-using Grpc.Net.Client;
-using GrpcYoutube;
-using Microsoft.VisualBasic;
-using Microsoft.Win32;
-using System;
 using System.IO;
-using System.Net;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Forms;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using Velopack;
 using Velopack.Logging;
 using Velopack.Sources;
-using Brushes = System.Windows.Media.Brushes;
-using LiveChatMessage = GrpcYoutube.LiveChatMessage;
 using MessageBox = System.Windows.MessageBox;
-using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
-using Path = System.IO.Path;
 
 namespace ChatOverlay
 {
@@ -33,338 +19,257 @@ namespace ChatOverlay
     /// </summary>
     public partial class MainWindow : Window
     {
-		private bool start = false;
-		List<LiveChatMessage> data = [];
-		private V3DataLiveChatMessageService.V3DataLiveChatMessageServiceClient Connection;
-		private YouTubeService Service;
-		private ChannelBase grpcChannel;
-		private LiveBroadcast live;
-		public HashSet<string> chat = [];
-		public string PageToken;
-		public string client_secretPath;
-		private bool logging = false;
-		private UpdateManager _um;
-		private UpdateInfo _update;
-		private UserCredential credential;
-		private Chat chatOverlay;
-		public MainWindow()
+        private bool start = false;
+        List<LiveChatMessage> data = [];
+        private YouTubeService Service;
+        private Video? live;
+        public HashSet<string> chat = [];
+        public string? PageToken;
+        public string client_secretPath;
+        private bool logging = false;
+        private readonly UpdateManager _um;
+        private UpdateInfo? _update;
+        private readonly Chat chatOverlay;
+        public MainWindow()
         {
             InitializeComponent();
-			var source = new GithubSource(
-					repoUrl: "https://github.com/TineTheUnc/ChatOverlay", 
-					accessToken: null,
-					false
-				);
-			_um = new UpdateManager(source);
+            var source = new GithubSource(
+                    repoUrl: "https://github.com/TineTheUnc/ChatOverlay",
+                    accessToken: null,
+                    false
+                );
+            _um = new UpdateManager(source);
 
-			TextLog.Text = App.Log.ToString();
-			App.Log.LogUpdated += LogUpdated;
-			chatOverlay = new();
-			chatOverlay.Show();
-			UpdateStatus();
-			Loaded += OnLoaded;
-		}
+            TextLog.Text = App.Log.ToString();
+            App.Log.LogUpdated += LogUpdated;
+            chatOverlay = new();
+            chatOverlay.Show();
+            UpdateStatus();
+            Loaded += OnLoaded;
+        }
 
-		private async void OnLoaded(object sender, RoutedEventArgs e)
-		{
-			if (File.Exists(Path.Combine(App.myAppFolder, "client_secret.json")))
-			{
-				ImportButton.Background = new SolidColorBrush(Colors.Gray);
-				ImportButton.IsEnabled = false;
-				client_secretPath = Path.Combine(App.myAppFolder, "client_secret.json");
-			}
-			else {
-				ImportButton.Background = new SolidColorBrush(Colors.ForestGreen);
-				ImportButton.IsEnabled = true;
-			}
+        private async void OnLoaded(object sender, RoutedEventArgs e)
+        {
 
-			Working();
-			try
-			{
-				// ConfigureAwait(true) so that UpdateStatus() is called on the UI thread
-				_update = await _um.CheckForUpdatesAsync().ConfigureAwait(true);
-			}
-			catch (Exception ex)
-			{
-				App.Log.LogError(ex, "Error checking for updates");
-			}
-			UpdateStatus();
-		}
+            Working();
+            try
+            {
+                // ConfigureAwait(true) so that UpdateStatus() is called on the UI thread
+                _update = await _um.CheckForUpdatesAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                App.Log.LogError(ex, "Error checking for updates");
+            }
+            UpdateStatus();
+        }
 
-		private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
-		{
-			App.Log.LogUpdated -= LogUpdated;
-			Stop();
-		}
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            App.Log.LogUpdated -= LogUpdated;
+            Stop();
+            System.Windows.Application.Current.Shutdown();
+        }
 
-		private void ToggleLog(object sender, RoutedEventArgs e)
-		{
-			if (ScrollLog.Visibility == Visibility.Visible)
-			{
-				logging = false;
-				this.Dispatcher.InvokeAsync(() => {
-					LogButton.Content = "Show Log";
-					ScrollLog.Visibility = Visibility.Collapsed;
-				});
-			}
-			else {
-				logging = true;
-				this.Dispatcher.InvokeAsync(() => {
-					if (TextLog.Text != string.Empty)
-					{
-						LogButton.Content = "Hide Log";
-						ScrollLog.Visibility = Visibility.Visible;
-						ScrollLog.ScrollToEnd();
-					}
-				});
-			}
-		}
+        private void ToggleLog(object sender, RoutedEventArgs e)
+        {
+            if (ScrollLog.Visibility == Visibility.Visible)
+            {
+                logging = false;
+                this.Dispatcher.InvokeAsync(() =>
+                {
+                    LogButton.Content = "Show Log";
+                    ScrollLog.Visibility = Visibility.Collapsed;
+                });
+            }
+            else
+            {
+                logging = true;
+                this.Dispatcher.InvokeAsync(() =>
+                {
+                    if (TextLog.Text != string.Empty)
+                    {
+                        LogButton.Content = "Hide Log";
+                        ScrollLog.Visibility = Visibility.Visible;
+                        ScrollLog.ScrollToEnd();
+                    }
+                });
+            }
+        }
 
 
-		private async void BtnUpdateClick(object sender, RoutedEventArgs e)
-		{
-			Working();
-			try
-			{
-				// ConfigureAwait(true) so that UpdateStatus() is called on the UI thread
-				await _um.DownloadUpdatesAsync(_update, Progress).ConfigureAwait(true);
-			}
-			catch (Exception ex)
-			{
-				App.Log.LogError(ex, "Error downloading updates");
-			}
-			UpdateStatus();
-			_um.ApplyUpdatesAndRestart(_update);
-		}
-		private void LogUpdated(object sender, LogUpdatedEventArgs e)
-		{
-			if (logging)
-			{
-				this.Dispatcher.InvokeAsync(() => {
-					TextLog.Visibility = Visibility.Visible;
-					ScrollLog.Visibility = Visibility.Visible;
-					TextLog.Text = e.Text;
-					ScrollLog.ScrollToEnd();
-				});
-			}
-		}
+        private async void BtnUpdateClick(object sender, RoutedEventArgs e)
+        {
+            if (_update == null) return;
+            Working();
+            try
+            {
+                // ConfigureAwait(true) so that UpdateStatus() is called on the UI thread
+                
+                await _um.DownloadUpdatesAsync(_update, Progress).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                App.Log.LogError(ex, "Error downloading updates");
+            }
+            UpdateStatus();
+            _um.ApplyUpdatesAndRestart(_update);
+        }
+        private void LogUpdated(object? sender, LogUpdatedEventArgs e)
+        {
+            if (logging)
+            {
+                this.Dispatcher.InvokeAsync(() =>
+                {
+                    TextLog.Visibility = Visibility.Visible;
+                    ScrollLog.Visibility = Visibility.Visible;
+                    TextLog.Text = e.Text;
+                    ScrollLog.ScrollToEnd();
+                });
+            }
+        }
 
-		private void Progress(int percent)
-		{
-			// progress can be sent from other threads
-			this.Dispatcher.InvokeAsync(() => {
-				TextStatus.Text = $"Downloading ({percent}%)...";
-			});
-		}
+        private void Progress(int percent)
+        {
+            // progress can be sent from other threads
+            this.Dispatcher.InvokeAsync(() =>
+            {
+                TextStatus.Text = $"Downloading ({percent}%)...";
+            });
+        }
 
-		private void Working()
-		{
-			App.Log.LogInformation("");
-			BtnUpdate.IsEnabled = false;
-			TextStatus.Text = "Working...";
-		}
+        private void Working()
+        {
+            App.Log.LogInformation("");
+            BtnUpdate.IsEnabled = false;
+            TextStatus.Text = "Working...";
+        }
 
-		private void UpdateStatus()
-		{
-			StringBuilder sb = new StringBuilder();
-			sb.AppendLine($"Velopack version: {VelopackRuntimeInfo.VelopackNugetVersion}");
-			sb.AppendLine($"This app version: {(_um.IsInstalled ? _um.CurrentVersion : "(n/a - not installed)")}");
+        private void UpdateStatus()
+        {
+            StringBuilder sb = new();
+            sb.AppendLine($"Velopack version: {VelopackRuntimeInfo.VelopackNugetVersion}");
+            sb.AppendLine($"This app version: {(_um.IsInstalled ? _um.CurrentVersion : "(n/a - not installed)")}");
 
-			if (_update != null)
-			{
-				sb.AppendLine($"Update available: {_update.TargetFullRelease.Version}");
-				BtnUpdate.IsEnabled = true;
-			}
-			else
-			{
-				BtnUpdate.IsEnabled = false;
-			}
+            if (_update != null)
+            {
+                sb.AppendLine($"Update available: {_update.TargetFullRelease.Version}");
+                BtnUpdate.IsEnabled = true;
+            }
+            else
+            {
+                BtnUpdate.IsEnabled = false;
+            }
 
-			TextStatus.Text = sb.ToString();
-		}
+            TextStatus.Text = sb.ToString();
+        }
 
-		private void Import_File(object sender, RoutedEventArgs e)
-		{
-			var dialog = new OpenFileDialog
-			{
-				Title = "Save client_secret File",
-				Filter = "JSON files (*.json)|*.json",
-				Multiselect = false
-			};
-			if (dialog.ShowDialog() == true)
-			{
-				// เขียนข้อมูลลงไฟล์
-				File.Copy(dialog.FileName, Path.Combine(App.myAppFolder, "client_secret.json"), true);
-				client_secretPath = Path.Combine(App.myAppFolder, "client_secret.json");
-				ImportButton.Background = new SolidColorBrush(Colors.Gray);
-				ImportButton.IsEnabled = false;
-			}
-		}
+        private void AuthorizationAPI(object sender, RoutedEventArgs e)
+        {
+            if (APIKey.Text != string.Empty)
+            {
+                Service = new YouTubeService(new BaseClientService.Initializer
+                {
+                    ApiKey = APIKey.Text,
+                    ApplicationName = "YouTubeLiveChat"
+                });
+                MessageBox.Show("Authorization Complete");
+            }
+            else
+            {
+                MessageBox.Show("Need API Key");
+            }
+        }
 
-		private void Authorization(object sender, RoutedEventArgs e)
-		{
-			if (Service != null)
-			{
-				ClearAuthorizeAPI();
-			}
-			if (File.Exists(this.client_secretPath))
-			{
-				Stream steam = File.Open(this.client_secretPath, FileMode.Open, FileAccess.Read);
-				AuthorizationAPI(steam);
-				AuthorizationButton.Background = new SolidColorBrush(Colors.Gray);
-			}
-			else
-			{
-				MessageBox.Show("Need file client_secret.json in " + this.client_secretPath + " folder.");
-			}
-			
-		}
+        private void Start(object sender, RoutedEventArgs e)
+        {
+            if ((string)StartButton.Content == "Start")
+            {
+                if (InputBox.Text != string.Empty)
+                {
+                    StartAPI(InputBox.Text);
+                }
+                else
+                {
+                    MessageBox.Show("Need live id");
+                }
+            }
+            else
+            {
+                Stop();
+                StartButton.Content = "Start";
+                StartButton.Background = new SolidColorBrush(Colors.ForestGreen);
+            }
+        }
 
-		public static async void ClearAuthorizeAPI()
-		{
-			await new FileDataStore("YouTubeLiveChat.Chat").ClearAsync();
-		}
+        private async void StartAPI(string LiveId)
+        {
+            if (Service != null)
+            {
+                var Live = Service.Videos.List("liveStreamingDetails");
+                Live.Id = LiveId;
+                var Liveresponse = await Live.ExecuteAsync();
+                live = Liveresponse.Items.FirstOrDefault();
+                if (live == null)
+                {
+                    MessageBox.Show("Can not find live stream with LiveId : " + LiveId + "\nYou can get only live stream from your account.\n" + "You can reauthorize if you not connect your account.");
+                }
+                else
+                {
+                    start = true;
+                    StartButton.Content = "Stop";
+                    StartButton.Background = new SolidColorBrush(Colors.Red);
+                    RunLoopAsync();
+                }
+            }
+            else
+            {
+                MessageBox.Show("Authorization first");
+            }
+        }
 
-
-		public async void AuthorizationAPI(Stream client_secrets)
-		{
-			credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
-						GoogleClientSecrets.FromStream(client_secrets).Secrets,
-						[YouTubeService.Scope.YoutubeReadonly],
-						"user", CancellationToken.None, new FileDataStore("YouTubeLiveChat.Chat")
-						);
-			var token = await credential.GetAccessTokenForRequestAsync();
-			grpcChannel = GrpcChannel.ForAddress("dns:///youtube.googleapis.com:443", new GrpcChannelOptions
-			{
-				Credentials = ChannelCredentials.Create(new SslCredentials(), CallCredentials.FromInterceptor( (context, metadata) =>
-				{
-					
-					metadata.Add("Authorization", "Bearer " + token);
-					metadata.Add("x-goog-api-client", "gl-dotnet/9.0 ChatOverlay/2.0");
-					metadata.Add("User-Agent", "ChatOverlay/2.0");
-					return Task.CompletedTask;
-				}))
-			});
-			Connection = new V3DataLiveChatMessageService.V3DataLiveChatMessageServiceClient(grpcChannel);
-			Service = new(new BaseClientService.Initializer
-			{
-				HttpClientInitializer = credential,
-				ApplicationName = "YouTubeLiveChat"
-			});
-		}
-
-
-
-		private void Start(object sender, RoutedEventArgs e) 
-		{
-			if ((string)StartButton.Content == "Start")
-			{
-				if (InputBox.Text != string.Empty)
-				{
-					StartAPI(InputBox.Text);
-				}
-				else
-				{
-					MessageBox.Show("Need live id");
-				}
-			}
-			else {
-				Stop();
-				StartButton.Content = "Start";
-				StartButton.Background = new SolidColorBrush(Colors.ForestGreen);
-			}
-		}
-
-		public async void StartAPI(string LiveId)
-		{
-
-			if (Service != null)
-			{
-
-				var Live = Service.LiveBroadcasts.List("snippet");
-				Live.Id = LiveId;
-				var Liveresponse = await Live.ExecuteAsync();
-				live = Liveresponse.Items.FirstOrDefault();
-				if (live == null)
-				{
-					MessageBox.Show("Can not find live stream with LiveId : " + LiveId + "\nYou can get only live stream from your account.\n" + "You can reauthorize if you not connect your account.");
-				}
-				else {
-					start = true;
-					StartButton.Content = "Stop";
-					StartButton.Background = new SolidColorBrush(Colors.Red);
-					RunLoopAsync();
-				}
-			}
-			else
-			{
-				MessageBox.Show("Need authorize.\nYou can see it in controls menu.");
-			}
-
-			
-		}
-
-		public async void Stop() {
-			start = false;
-			await grpcChannel?.ShutdownAsync();
-			Connection = null;
-			live = null;
-			data = [];
-			chat = [];
-			PageToken = null;
-		}
+        private void Stop()
+        {
+            start = false;
+            live = null;
+            data = [];
+            chat = [];
+            PageToken = null;
+        }
 
 
-		private async void RunLoopAsync()
-		{
-			while (start)
-			{
-				var request = new LiveChatMessageListRequest
-				{
-					LiveChatId = live.Snippet.LiveChatId
-				};
-				request.Part.Add("snippet");
-				request.Part.Add("authorDetails");
-				request.MaxResults = 50;
-				if (PageToken != null)
-				{
-					request.PageToken = PageToken;
-				}
-				var token = await credential.GetAccessTokenForRequestAsync();
-				var metadata = new Metadata
-				{
-					{ "x-goog-api-client", "gl-dotnet/9.0 ChatOverlay/2.0" },
-					{ "User-Agent", "ChatOverlay/2.0" },
-					{ "Authorization", "Bearer " + token}
+        private async void RunLoopAsync()
+        {
+            while (start)
+            {
+                var livechat = Service.LiveChatMessages.List(live.LiveStreamingDetails.ActiveLiveChatId, "snippet, authorDetails");
+                livechat.MaxResults = 50;
+                if (PageToken != null)
+                {
+                    livechat.PageToken = PageToken;
+                }
+                var response = await livechat.ExecuteAsync();
+                PageToken = response.NextPageToken;
+                foreach (var message in response.Items)
+                {
+                    if (!chat.Contains(message.Id))
+                    {
+                        chat.Add(message.Id);
+                        data.Add(message);
+                    }
+                }
 
-				};
-				using var call = Connection.StreamList(request, metadata);
-				List<LiveChatMessage> data = [];
-				await foreach (var response in call.ResponseStream.ReadAllAsync())
-				{
-					PageToken = response.NextPageToken;
-					foreach (var message in response.Items)
-					{
-						if (!chat.Contains(message.Id))
-						{
-							chat.Add(message.Id);
-							data.Add(message);
-						}
-					}
-
-					if (!string.IsNullOrEmpty(response.OfflineAt))
-					{
-						Stop();
-						break;
-					}
-					else {
-					}
-				}
-				if (data.Count > 0) {
-					await chatOverlay.AddMessages(data);
-				}
-				await Task.Delay(10000);
-			}
-		}
-	}
+                if (!string.IsNullOrEmpty(response.OfflineAtDateTimeOffset?.ToString()))
+                {
+                    Stop();
+                    break;
+                }
+                if (data.Count > 0)
+                {
+                    await chatOverlay.AddMessages(data);
+                }
+                await Task.Delay(10000);
+            }
+        }
+    }
 }
