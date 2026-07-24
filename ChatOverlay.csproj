@@ -6,14 +6,13 @@
             <Nullable>enable</Nullable>
             <ImplicitUsings>enable</ImplicitUsings>
             <UseWPF>true</UseWPF>
-    	        <UseWindowsForms>true</UseWindowsForms>
-    	        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    	        <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    	    <UseWindowsForms>true</UseWindowsForms>
+    	    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    	    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     </PropertyGroup>
 
     <ItemGroup>
-      <None Remove="Assets\Emoji\data.json" />
-      <None Remove="Assets\stream_list.proto" />        
+      <None Remove="Assets\Emoji\data.json" />        
     </ItemGroup>
 	<PropertyGroup>
 		<StartupObject>ChatOverlay.App</StartupObject>
@@ -23,7 +22,6 @@
 		<Page Include="App.xaml" />
 	</ItemGroup>
     <ItemGroup>
-	  <Protobuf Include="Assets\stream_list.proto" GrpcServices="Client" />
 	  <Content Include="Assets\Emoji\data.json">
 	    <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 	  </Content>  
@@ -33,21 +31,9 @@
     </ItemGroup>
 
     <ItemGroup>
-    <PackageReference Include="Google.Protobuf" Version="3.32.0" />
-            <PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
-    <PackageReference Include="Grpc.Tools" Version="2.72.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-<PackageReference Include="Google.Apis.YouTube.v3" Version="1.70.0.3847" />
-<PackageReference Include="Velopack" Version="0.0.1298" />
+<PackageReference Include="Google.Apis.YouTube.v3" Version="1.75.0.4207" />
+<PackageReference Include="Velopack" Version="1.2.0" />
             </ItemGroup>
-
-    <ItemGroup>
-        <Resource Include="Assets\stream_list.proto">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Resource>
-    </ItemGroup>
 	
     <PropertyGroup>
         <AssemblyTitle>ChatOverlay</AssemblyTitle>
